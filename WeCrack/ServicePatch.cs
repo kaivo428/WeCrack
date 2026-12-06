@@ -15,12 +15,25 @@ namespace WeCrack;
 // gate rejects every "InjectDll"/"CreateRemoteThread" command with "Client integrity check failed"
 // and no trainer ever loads. The UI surfaces this as "problem loading the mods".
 //
-// The gate is a single method: a `public static bool <M>(PipeStream)` on the one type that holds
-// the string constants "Wand.exe", "WandAuxiliaryService.exe", and "version.dll". We locate that
-// method by those stable markers (robust to the per-build obfuscated names) and replace its body
-// with `return true`, so the integrity check always passes. Nothing verifies the service's own
-// signature before it runs (its launcher invokes it by path; its Main does no self-check), so a
-// re-written, now-unsigned service still executes normally.
+// The gate lives on the one type that holds the string constants "Wand.exe",
+// "WandAuxiliaryService.exe", and "version.dll" (robust to the per-build obfuscated type/method
+// names). We locate every `static bool <M>(PipeStream)` method on that type and replace EACH
+// body with `return true`.
+//
+// Why "every" and not "the one": decompiling the real 12.77.0 service (recon, 2026-12) showed
+// this type carries TWO such methods, not one — a thin try/catch wrapper (the sole externally
+// called entry point) that delegates to a second method doing the actual process-resolution +
+// signature check. Patching only the first match found by type.Methods enumeration order
+// happens to still work today regardless of which of the two gets hit (the wrapper returns
+// whatever the real check returns, so forcing either one to `true` makes the wrapper observe
+// `true`), but that's an accident of the current call shape, not something to depend on. A
+// future build could add a third pipe-handling method, or stop delegating, and a "grab the
+// first match" patch would then silently leave a live check in place. Patching every candidate
+// closes that gap at no cost: each candidate's own `IsAlreadyNeutralized` check makes repeat
+// INSTALLs idempotent, same as before.
+//
+// Nothing verifies the service's own signature before it runs (its launcher invokes it by path;
+// its Main does no self-check), so a re-written, now-unsigned service still executes normally.
 //
 // The service is an UNPACKED asar file, so after patching it on disk, AsarArchive.Save recomputes
 // its per-file integrity record from the patched bytes — keeping Electron's asar validation happy.
@@ -43,24 +56,38 @@ internal static class ServicePatch
                 ?? throw new InvalidDataException(
                     "WandAuxiliaryService: couldn't find the integrity-gate type (markers Wand.exe / WandAuxiliaryService.exe / version.dll). Service layout may have changed.");
 
-            var gate = FindGateMethod(gateType)
-                ?? throw new InvalidDataException(
+            var gates = FindGateMethods(gateType);
+            if (gates.Count == 0)
+                throw new InvalidDataException(
                     $"WandAuxiliaryService: gate type '{gateType.Name}' found but no 'static bool (PipeStream)' method in it. Service layout may have changed.");
 
-            if (IsAlreadyNeutralized(gate))
-                return $"already neutralized ({gateType.Name}.{gate.Name})";
+            var descriptions = new List<string>();
+            bool anyChanged = false;
+            foreach (var gate in gates)
+            {
+                if (IsAlreadyNeutralized(gate))
+                {
+                    descriptions.Add($"{gate.Name} already neutralized");
+                    continue;
+                }
 
-            var body = new CilBody();
-            body.Instructions.Add(OpCodes.Ldc_I4_1.ToInstruction()); // push true
-            body.Instructions.Add(OpCodes.Ret.ToInstruction());
-            gate.Body = body;
+                var body = new CilBody();
+                body.Instructions.Add(OpCodes.Ldc_I4_1.ToInstruction()); // push true
+                body.Instructions.Add(OpCodes.Ret.ToInstruction());
+                gate.Body = body;
+                descriptions.Add($"{gate.Name}(PipeStream) → return true");
+                anyChanged = true;
+            }
+
+            if (!anyChanged)
+                return $"already neutralized ({gateType.Name}: {string.Join(", ", descriptions)})";
 
             var tmp = path + ".patched";
             mod.Write(tmp);
             // mod still holds the original file open until disposed; defer the swap to after the using.
             File.Move(tmp, path + ".__swap", overwrite: true);
             PendingSwap = (path + ".__swap", path);
-            return $"neutralized {gateType.Name}.{gate.Name}(PipeStream) → return true";
+            return $"neutralized {gateType.Name}: {string.Join(", ", descriptions)}";
         }
     }
 
@@ -79,6 +106,9 @@ internal static class ServicePatch
 
     // Read-only check: is the gate already neutralized in the assembly at `path`?
     // Returns null if the file is missing or the gate can't be located (unknown layout).
+    // True only when EVERY candidate gate method is neutralized — a partial patch (e.g. from an
+    // older WeCrack build that only knew about one of several candidates) reports false, not
+    // true, so VERIFY surfaces it as something to re-INSTALL rather than calling it done.
     public static bool? IsNeutralized(string path)
     {
         if (!File.Exists(path)) return null;
@@ -88,9 +118,9 @@ internal static class ServicePatch
             using var mod = ModuleDefMD.Load(fs);
             var gateType = FindGateType(mod);
             if (gateType == null) return null;
-            var gate = FindGateMethod(gateType);
-            if (gate == null) return null;
-            return IsAlreadyNeutralized(gate);
+            var gates = FindGateMethods(gateType);
+            if (gates.Count == 0) return null;
+            return gates.All(IsAlreadyNeutralized);
         }
         catch { return null; }
     }
@@ -114,15 +144,18 @@ internal static class ServicePatch
         return null;
     }
 
-    private static MethodDef? FindGateMethod(TypeDef gateType)
+    // Every `static bool <M>(PipeStream)` method on the gate type — see the class-level comment
+    // for why we patch all of them rather than stopping at the first match.
+    private static List<MethodDef> FindGateMethods(TypeDef gateType)
     {
+        var found = new List<MethodDef>();
         foreach (var m in gateType.Methods)
         {
             if (!m.IsStatic || m.ReturnType.FullName != "System.Boolean") continue;
             if (m.Parameters.Count != 1) continue;
-            if (m.Parameters[0].Type.FullName.Contains("PipeStream")) return m;
+            if (m.Parameters[0].Type.FullName.Contains("PipeStream")) found.Add(m);
         }
-        return null;
+        return found;
     }
 
     private static bool IsAlreadyNeutralized(MethodDef gate)
