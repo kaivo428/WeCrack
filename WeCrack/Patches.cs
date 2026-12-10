@@ -12,8 +12,10 @@ namespace WeCrack;
 //   * minifier picks single-letter identifiers like `i`, `a`, `r` non-deterministically — captured
 //     via `(?<var>[A-Za-z_$][\w$]*)` and re-emitted verbatim in the replacement
 //
-// The four patch shapes have been verified in Wand 12.45.1 and 12.46.1. If any shape ever fails to
-// match, ApplyAll throws with the shape's description — that's the signal to re-recon the JS.
+// Verified against real extracted app.asar JS from specific Wand releases as noted per-patch below
+// (12.45.1/12.46.1 for the original four, 12.54.1 for the theme/ad patches, 12.77.0 for the v1.6
+// overlay-isPro patches). If any shape ever fails to match, ApplyAll throws with the shape's
+// description — that's the signal to re-recon the JS.
 //
 // NOTE (v1.3) — a v1.2 experiment added four SPECULATIVE gate patches (inline !!x?.subscription,
 // subscription?.state==="active", subscription?.tier==="pro", generic `get isX(){...subscription...}`)
@@ -117,6 +119,53 @@ internal static class Patches
         // threw on those undefined fields, which froze trainer launch permanently on "Loading...".
         // The `am` getter (#1/#2) already reports Pro to everything that gates on it, so the injection was
         // both unnecessary and actively harmful. Do NOT reintroduce it without a SHAPE-COMPLETE object.
+
+        // v1.6 — issue: main app showed Pro correctly, but the IN-GAME OVERLAY still showed ads and
+        // "needs Wand Pro" on a per-game feature ("Unlock Precision Controls"). Root cause: the shared
+        // `am` getter (#1) and ThemeSelector's own getter (#3) are NOT the only places WeMod computes
+        // "is this account Pro" — several overlay-side view-models carry their OWN independent `get
+        // isPro()` getter reading `account.subscription` directly, never routing through the shared
+        // helper. Recon against the real 12.77.0 app.asar (full-asar scan for every literal
+        // `isPro(){return...}` occurrence — 10 total, including the two already covered above) found
+        // FOUR more distinct shapes, accounting for every remaining one:
+        //   - the overlay's root view-model (gates `<ad-popup if.bind="!isPro && !welcomePending">` in
+        //     the overlay HUD template, and backs `modsListContext.isPro` → the "Unlock Precision
+        //     Controls" tooltip (`!modsListContext.isPro`) and `canUsePinnedMods`/`canUseSaveCheats`)
+        //   - the overlay's per-window config view-model (gates `showGameGuideProBadge` / Game Guide)
+        //   - the desktop settings page's "reset pinned mods" view-model (verbose `typeof ===
+        //     "object" && !== null` form, no `?.`)
+        //   - the overlay's save-cheats input-gating view-model (same verbose form, WITH `?.`)
+        // Each pattern below is the complete, exact getter body (not a fragment) — tight MinFiles so a
+        // future reshuffle fails loudly instead of silently under- or over-matching. Semantically these
+        // are no different from patches #1/#3 (an entitlement getter forced to true); length is not
+        // preserved (not required — AsarArchive.Save recomputes every offset/integrity record from the
+        // patched bytes regardless of size delta). Verified against the real 12.77.0 asar: exactly one
+        // match per listed file, no unexpected hits elsewhere, and a real INSTALL + launch + Megabonk
+        // trainer session afterward showed Pro active with no "Loading..." freeze (the same regression
+        // class that killed the v1.1 injection and the v1.2 speculative patches — see the LESSON above).
+        new JsPatch(
+            Description: "overlay root isPro (host?.account?.subscription) → true (unlocks Precision Controls + overlay ad-popup)",
+            Pattern:     @"get isPro\(\)\{return!!this\.host\?\.account\?\.subscription\}",
+            Replacement: "get isPro(){return!0/*P*/}",
+            MinFiles:    1, MaxFiles: 2),
+
+        new JsPatch(
+            Description: "overlay window/settings isPro (host.account?.subscription) → true (Game Guide pro badge + overlay settings gates)",
+            Pattern:     @"get isPro\(\)\{return!!this\.host\.account\?\.subscription\}",
+            Replacement: "get isPro(){return!0/*P*/}",
+            MinFiles:    1, MaxFiles: 4),
+
+        new JsPatch(
+            Description: "settings-page isPro (verbose typeof check, with ?.) → true",
+            Pattern:     @"get isPro\(\)\{return""object""==typeof this\.account\?\.subscription&&null!==this\.account\?\.subscription\}",
+            Replacement: "get isPro(){return!0/*P*/}",
+            MinFiles:    1, MaxFiles: 1),
+
+        new JsPatch(
+            Description: "settings-page isPro (verbose typeof check, no ?.) → true",
+            Pattern:     @"get isPro\(\)\{return""object""==typeof this\.account\.subscription&&null!==this\.account\.subscription\}",
+            Replacement: "get isPro(){return!0/*P*/}",
+            MinFiles:    1, MaxFiles: 1),
     };
 
     public sealed record PatchApplication(string ArchivePath, string PatchDescription, int SizeDelta);
