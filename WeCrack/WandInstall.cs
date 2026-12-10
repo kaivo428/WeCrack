@@ -103,11 +103,22 @@ internal sealed class WandInstall
             }
         }
 
-        var defaultRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Wand");
-        attempts.Add($"default: {defaultRoot}");
-        var d = TryLoad(defaultRoot);
-        if (d != null) return d;
+        var localAppData = Environment.GetFolderPath(
+    Environment.SpecialFolder.LocalApplicationData);
+
+        var defaultRoots = new[]
+        {
+            Path.Combine(localAppData, "WeMod"),
+            Path.Combine(localAppData, "Wand")
+        };
+        
+        foreach (var defaultRoot in defaultRoots)
+        {
+            attempts.Add($"default: {defaultRoot}");
+        
+            var d = TryLoad(defaultRoot);
+            if (d != null) return d;
+        }
 
         throw new WandInstallNotFoundException(attempts);
     }
