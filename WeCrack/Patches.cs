@@ -126,15 +126,11 @@ internal static class Patches
         // "is this account Pro" — several overlay-side view-models carry their OWN independent `get
         // isPro()` getter reading `account.subscription` directly, never routing through the shared
         // helper. Recon against the real 12.77.0 app.asar (full-asar scan for every literal
-        // `isPro(){return...}` occurrence — 10 total, including the two already covered above) found
-        // FOUR more distinct shapes, accounting for every remaining one:
+        // `isPro(){return...}` occurrence) found two more distinct shapes:
         //   - the overlay's root view-model (gates `<ad-popup if.bind="!isPro && !welcomePending">` in
         //     the overlay HUD template, and backs `modsListContext.isPro` → the "Unlock Precision
         //     Controls" tooltip (`!modsListContext.isPro`) and `canUsePinnedMods`/`canUseSaveCheats`)
         //   - the overlay's per-window config view-model (gates `showGameGuideProBadge` / Game Guide)
-        //   - the desktop settings page's "reset pinned mods" view-model (verbose `typeof ===
-        //     "object" && !== null` form, no `?.`)
-        //   - the overlay's save-cheats input-gating view-model (same verbose form, WITH `?.`)
         // Each pattern below is the complete, exact getter body (not a fragment) — tight MinFiles so a
         // future reshuffle fails loudly instead of silently under- or over-matching. Semantically these
         // are no different from patches #1/#3 (an entitlement getter forced to true); length is not
@@ -143,6 +139,16 @@ internal static class Patches
         // match per listed file, no unexpected hits elsewhere, and a real INSTALL + launch + Megabonk
         // trainer session afterward showed Pro active with no "Loading..." freeze (the same regression
         // class that killed the v1.1 injection and the v1.2 speculative patches — see the LESSON above).
+        //
+        // v1.7 — issue #7: INSTALL aborted on 12.79.0 because the TWO verbose typeof-shape `isPro`
+        // getters that v1.6 added (settings-page "reset pinned mods" view-model + overlay save-cheats
+        // input-gating view-model, both shaped `get isPro(){return"object"==typeof this.account[?.]subscription
+        // && null !== this.account[?.]subscription}`) were refactored away upstream. A full-asar
+        // re-recon against 12.79.0 found only four distinct `get isPro()` shapes remain, and three are
+        // already covered by patches below. The fourth NEW shape `get isPro(){return(0,d.am)(this.account)}`
+        // routes through the shared `am` helper patched by #1 — so once #1 flips `am` to `!0`, that
+        // getter also returns true automatically with no new patch needed. Net change: just DELETE the
+        // two now-dead verbose-typeof patches. Every other patch still fires at its expected file count.
         new JsPatch(
             Description: "overlay root isPro (host?.account?.subscription) → true (unlocks Precision Controls + overlay ad-popup)",
             Pattern:     @"get isPro\(\)\{return!!this\.host\?\.account\?\.subscription\}",
@@ -154,18 +160,6 @@ internal static class Patches
             Pattern:     @"get isPro\(\)\{return!!this\.host\.account\?\.subscription\}",
             Replacement: "get isPro(){return!0/*P*/}",
             MinFiles:    1, MaxFiles: 4),
-
-        new JsPatch(
-            Description: "settings-page isPro (verbose typeof check, with ?.) → true",
-            Pattern:     @"get isPro\(\)\{return""object""==typeof this\.account\?\.subscription&&null!==this\.account\?\.subscription\}",
-            Replacement: "get isPro(){return!0/*P*/}",
-            MinFiles:    1, MaxFiles: 1),
-
-        new JsPatch(
-            Description: "settings-page isPro (verbose typeof check, no ?.) → true",
-            Pattern:     @"get isPro\(\)\{return""object""==typeof this\.account\.subscription&&null!==this\.account\.subscription\}",
-            Replacement: "get isPro(){return!0/*P*/}",
-            MinFiles:    1, MaxFiles: 1),
     };
 
     public sealed record PatchApplication(string ArchivePath, string PatchDescription, int SizeDelta);
