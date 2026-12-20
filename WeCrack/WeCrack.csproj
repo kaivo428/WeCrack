@@ -12,7 +12,27 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>resources\icon.ico</ApplicationIcon>
     <PublishAot>false</PublishAot>
+
+    <!-- Custom entry point (EntryPoint.Main) so startup crashes get captured instead of dying as a
+         bare "Unknown Hard Error" box. Requires App.xaml to be a Page, not ApplicationDefinition
+         (see the ItemGroup below), so the SDK stops generating its own Main. -->
+    <StartupObject>WeCrack.EntryPoint</StartupObject>
+
+    <!-- Version surfaced in the crash log and the title bar. -->
+    <Version>1.8.0</Version>
+    <AssemblyVersion>1.8.0.0</AssemblyVersion>
+    <FileVersion>1.8.0.0</FileVersion>
+
+    <!-- dnlib ships no satellite resources we need; keeping only 'en' avoids extracting junk. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <!-- Compile App.xaml as a Page (not ApplicationDefinition) so no auto-generated Main is emitted —
+       EntryPoint.Main below owns startup. InitializeComponent is still generated for App. -->
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
 
   <!-- Embed the .ico as a WPF resource so Window.Icon can bind to it (via pack URI) inside the single-file exe. -->
   <ItemGroup>
@@ -33,7 +53,18 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <!-- Keep the distribution a LONE WeCrack.exe (the five WPF native DLLs can't be memory-loaded
+         from the bundle, so they must be embedded + extracted), but DON'T force the whole app to
+         self-extract. The old `IncludeAllContentForSelfExtract=true` extracted the entire ~65 MB app
+         (runtime + every managed DLL + natives) to %TEMP%\.net on EVERY launch; a single AV lock on a
+         just-written DLL, a read-only/redirected %TEMP%, low disk, or a stale locked extraction from a
+         prior run turned that into a host-level "Unknown Hard Error" before any managed code — and any
+         crash handler — could run. With only the natives self-extracting, managed assemblies (the
+         bulk) memory-map straight from the bundle with zero disk I/O, shrinking the per-launch
+         extraction from hundreds of files to five small DLLs and collapsing that failure window.
+         WeCrack never reads itself off disk (no Assembly.Location / loose-content reliance), so
+         bundle-loading is fully safe here. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>embedded</DebugType>
     <!-- Publish next to the .sln, not under bin\...\publish\. Path is relative to this csproj. -->
