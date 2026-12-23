@@ -153,13 +153,7 @@ internal static class Patches
             Description: "overlay root isPro (host?.account?.subscription) → true (unlocks Precision Controls + overlay ad-popup)",
             Pattern:     @"get isPro\(\)\{return!!this\.host\?\.account\?\.subscription\}",
             Replacement: "get isPro(){return!0/*P*/}",
-            MinFiles:    1, MaxFiles: 2),
-
-        new JsPatch(
-            Description: "overlay window/settings isPro (host.account?.subscription) → true (Game Guide pro badge + overlay settings gates)",
-            Pattern:     @"get isPro\(\)\{return!!this\.host\.account\?\.subscription\}",
-            Replacement: "get isPro(){return!0/*P*/}",
-            MinFiles:    1, MaxFiles: 4),
+            MinFiles:    0, MaxFiles: 4),
     };
 
     public sealed record PatchApplication(string ArchivePath, string PatchDescription, int SizeDelta);
