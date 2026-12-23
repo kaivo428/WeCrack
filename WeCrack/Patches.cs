@@ -149,17 +149,21 @@ internal static class Patches
         // routes through the shared `am` helper patched by #1 — so once #1 flips `am` to `!0`, that
         // getter also returns true automatically with no new patch needed. Net change: just DELETE the
         // two now-dead verbose-typeof patches. Every other patch still fires at its expected file count.
+        // v1.9 (12.82.0): the overlay ROOT view-model's getter lost its optional chain on `host`
+        // (`this.host?.account?.subscription` → `this.host.account?.subscription`), so it now shares
+        // the EXACT shape of the overlay window/settings getter below. The old `host?.account?.`
+        // patch is gone (it matched 0 files on 12.82.0 and aborted INSTALL — issue reported on the
+        // 12.82 thread). We deleted it; this single patch now covers BOTH overlay getters (root VM:
+        // ad-popup gate + Precision Controls + pinned/save-cheats; window/settings VM: Game Guide pro
+        // badge + overlay settings gates). Verified against the real 12.82.0 asar: exactly 2 matches,
+        // one per file, no over-match elsewhere. MinFiles:2 so a future drift of EITHER overlay getter
+        // fails INSTALL loudly instead of silently leaving one overlay surface unpatched; MaxFiles:4
+        // keeps headroom for the overlay-bundle duplication WeMod has shipped before.
         new JsPatch(
-            Description: "overlay root isPro (host?.account?.subscription) → true (unlocks Precision Controls + overlay ad-popup)",
-            Pattern:     @"get isPro\(\)\{return!!this\.host\?\.account\?\.subscription\}",
-            Replacement: "get isPro(){return!0/*P*/}",
-            MinFiles:    1, MaxFiles: 2),
-
-        new JsPatch(
-            Description: "overlay window/settings isPro (host.account?.subscription) → true (Game Guide pro badge + overlay settings gates)",
+            Description: "overlay isPro (host.account?.subscription) → true (root VM: Precision Controls + overlay ad-popup; window VM: Game Guide badge + settings gates)",
             Pattern:     @"get isPro\(\)\{return!!this\.host\.account\?\.subscription\}",
             Replacement: "get isPro(){return!0/*P*/}",
-            MinFiles:    1, MaxFiles: 4),
+            MinFiles:    2, MaxFiles: 4),
     };
 
     public sealed record PatchApplication(string ArchivePath, string PatchDescription, int SizeDelta);
