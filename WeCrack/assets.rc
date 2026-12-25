@@ -1,0 +1,8 @@
+1 ICON "wecrack.ico"
+101 RCDATA "banner.png"
+102 RCDATA "Inter-Medium.ttf"
+103 RCDATA "Inter-SemiBold.ttf"
+104 RCDATA "Inter-Bold.ttf"
+105 RCDATA "IBMPlexMono-Medium.ttf"
+106 RCDATA "wecrack.png"
+107 RCDATA "wecrack-folds.png"

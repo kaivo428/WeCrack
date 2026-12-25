@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100" fill="none">
+  <title>WeCrack</title>
+  <defs>
+    <linearGradient id="top" gradientUnits="userSpaceOnUse" x1="5" y1="15" x2="42" y2="56">
+      <stop stop-color="#D1FFF3"/>
+      <stop offset=".46" stop-color="#68FFD5"/>
+      <stop offset="1" stop-color="#23E8B4"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="12" y1="24" x2="39" y2="71">
+      <stop stop-color="#36F0BA"/>
+      <stop offset=".53" stop-color="#0CB99B"/>
+      <stop offset="1" stop-color="#007267"/>
+    </linearGradient>
+    <linearGradient id="ridge" gradientUnits="userSpaceOnUse" x1="45" y1="31" x2="60" y2="83">
+      <stop stop-color="#A0FFE5"/>
+      <stop offset=".52" stop-color="#46F6C0"/>
+      <stop offset="1" stop-color="#0AD7A5"/>
+    </linearGradient>
+  </defs>
+  <g id="left">
+    <path d="M4 16 31 28 43 58 32 84Z" fill="url(#top)"/>
+    <path d="M4 16 43 57 32 84Z" fill="url(#fold)"/>
+  </g>
+  <g id="right" transform="translate(100 0) scale(-1 1)">
+    <path d="M4 16 31 28 43 58 32 84Z" fill="url(#top)"/>
+    <path d="M4 16 43 57 32 84Z" fill="url(#fold)"/>
+  </g>
+  <g id="center">
+    <path d="M32 84 50 31 68 84 50 71Z" fill="url(#ridge)"/>
+    <path d="M32 84 50 31 50 71Z" fill="#EAFFF9" opacity=".23"/>
+  </g>
+</svg>

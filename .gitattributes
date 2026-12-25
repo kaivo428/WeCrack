@@ -1,17 +1,21 @@
 # Auto-detect text vs binary; git normalizes to LF on commit and CRLF on Windows checkout.
 * text=auto
 
-# Force CRLF for Windows-only source and project files (VS 2026 writes CRLF by default).
-*.cs        text eol=crlf
-*.xaml      text eol=crlf
-*.csproj    text eol=crlf
-*.sln       text eol=crlf
-*.manifest  text eol=crlf
+# Force CRLF for Windows C++ sources (MSVC toolchain, consistent with the editor default).
+*.c    text eol=crlf
+*.cpp  text eol=crlf
+*.h    text eol=crlf
+*.hpp  text eol=crlf
+*.rc   text eol=crlf
 
-# Force LF for docs — GitHub markdown renders identically either way, LF keeps diffs stable.
-*.md         text eol=lf
-.gitignore   text eol=lf
-.gitattributes text eol=lf
+# Force LF for docs/config — GitHub renders identically, LF keeps diffs stable.
+*.md            text eol=lf
+*.json          text eol=lf
+*.cjs           text eol=lf
+*.svg           text eol=lf
+.gitignore      text eol=lf
+.gitattributes  text eol=lf
+.clang-format   text eol=lf
 
 # Binary blobs — never touch line endings, never diff textually.
 *.png  binary
@@ -19,6 +23,8 @@
 *.jpeg binary
 *.gif  binary
 *.ico  binary
+*.ttf  binary
+*.mp4  binary
 *.exe  binary
 *.dll  binary
 *.pdb  binary

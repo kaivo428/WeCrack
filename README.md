@@ -1,140 +1,161 @@
+<div align="center">
+
 # WeCrack
 
-**Get WeMod Pro for free.**
-WeCrack is a small Windows app. It turns on every WeMod Pro feature and removes the 2 hour daily limit, without paying for a subscription.
+**Unlock WeMod / Wand Pro for free. Native, single-file, no runtime.**
 
-![WeCrack interface](WeCrack/resources/app.png)
+[![version](https://img.shields.io/badge/version-2.0-1dd1a1)](https://github.com/kaivo428/WeCrack/releases/latest)
+[![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-2d3436)](https://github.com/kaivo428/WeCrack/releases/latest)
+[![build](https://img.shields.io/badge/built%20with-C%2B%2B%20%2F%20ImGui%20%2F%20DX11-00cec9)](#build-from-source)
 
----
+![WeCrack](docs/preview.png)
 
-## What it does
+</div>
 
-- **No more 2 hour timer.** Free WeMod only lets you use cheats for two hours a day. WeCrack removes that limit.
-- **All Pro features unlocked.** Pro-only cheats, Pro themes, the Pro badge on your profile, and no upgrade popups.
-- **No ads.** The ad panel and the "Remove ads with Wand Pro" banner are gone.
-- **Mods still load.** Newer WeMod versions try to block edited copies of the app. WeCrack handles that so your trainers still start and your cheats still work.
-- **Easy to undo.** It makes a backup of every file before it changes anything. One click puts everything back.
+## What it is
 
----
+WeCrack unlocks WeMod / Wand Pro: it removes the 2-hour daily trainer limit, unlocks Pro
+features, themes and the in-overlay Precision Controls, strips the in-app and in-overlay ads, and
+keeps trainers injecting, all while leaving WeMod's own integrity fuse enabled so the client
+validates legitimately.
 
-## How to use it
+**v2.0 is a ground-up rewrite** of the original C# / WPF app into native C++. One self-contained
+`WeCrack.exe`, no .NET runtime, no self-extraction, built on [Dear ImGui](https://github.com/ocornut/imgui)
+over DirectX 11. See [What's new in v2.0](#whats-new-in-v20).
 
-1. **Download** `WeCrack.exe` from the [Releases](../../releases) page.
-2. **Close WeMod** if it is open.
-3. **Double click** `WeCrack.exe`.
-4. Click the green **`[ 1 ] INSTALL`** button.
-5. Open WeMod. You now have Pro.
+## Quick start
 
-That is it.
+1. Download **`WeCrack.exe`** from the [latest release](https://github.com/kaivo428/WeCrack/releases/latest).
+2. Close WeMod, then run `WeCrack.exe`. There is nothing to install; it's a single portable binary.
+3. Hit **Verify** to confirm it found your install, then **Install patch**.
+4. Launch WeMod. Pro is unlocked.
 
-### To undo everything
+To revert at any time, open WeCrack and hit **Uninstall**; it restores the original files from
+the backups it made.
 
-Open `WeCrack.exe` again and click **`[ 2 ] UNINSTALL`**. Your original WeMod files come back exactly as they were.
+> If WeCrack v1.x is already working for you, there is no need to update unless a WeMod release
+> breaks the unlock. v2.0 changes how WeCrack ships and how resilient it is; the unlock result is
+> the same.
 
----
+## Screenshots
 
-## The three buttons
+| Launch | Dashboard |
+|:---:|:---:|
+| ![splash](docs/splash.png) | ![dashboard](docs/preview.png) |
 
-| Button | What it does |
-| --- | --- |
-| **`[ 1 ] INSTALL`** | Turns on Pro. Backs up every file first. |
-| **`[ 2 ] UNINSTALL`** | Puts the backups back. Undoes everything. |
-| **`[ 3 ] VERIFY`** | Just looks. Tells you the current state of your install and changes nothing. |
+## Features
 
-## What the status colors mean
+- **Verify**: locates the install (registry, then `%LocalAppData%\WeMod` / `Wand`, then manual
+  override), picks the highest `app-*` version folder, reads Electron's integrity fuse and the
+  stored asar hash straight out of `Wand.exe`, inspects the auxiliary service, and reports the
+  exact state: `CLEAN`, `READY`, `PATCHED`, or `MIXED`.
+- **Install**: backs up `Wand.exe`, `app.asar` and `WandAuxiliaryService.exe`; applies the JS
+  patch set to the asar; recomputes every file offset and per-file integrity record; writes the
+  new asar header hash back into `Wand.exe` (fuse stays **ENABLED** so the check passes honestly);
+  and neutralizes the auxiliary service's client-integrity gate so trainers inject. Fully
+  reversible, and self-heals a half-applied or outdated install.
+- **Uninstall**: restores all three files from the `.orig` backups.
+- **Freeze WeMod version** *(optional toggle, experimental)*: applies two extra JS patches that
+  no-op WeMod's self-updater, so a future WeMod release can't silently replace the patched app out
+  from under you. Opt-in, persisted, applied on the next Install. Game and trainer data still
+  update normally. **Untested:** this is implemented and the patches apply cleanly, but it has not
+  yet been verified against a live WeMod update, so it may not work.
 
-| Status | Color | Meaning | What to do |
-| --- | --- | --- | --- |
-| **CLEAN** | cyan | Never changed, nothing to undo | Click INSTALL |
-| **READY** | cyan | Backups exist, but Pro is not applied yet | Click INSTALL |
-| **PATCHED** | green | Pro is on and working | Nothing, enjoy |
-| **MIXED** | red | Files look out of sync | Check the file list in the app |
+All file work runs on a background worker thread, so the UI never blocks. Everything the dashboard
+shows (version, file sizes and hashes, fuse state, archive-hash match, service state) comes from
+a live read of the install, not a cached guess.
 
----
+## What's new in v2.0
 
-## FAQ
+The v1.x line was C# / WPF, shipped as a .NET single-file `WeCrack.exe` that self-extracted its
+runtime to `%TEMP%` on launch. That extraction step was the root of the "Unknown Hard Error"
+startup crashes some users hit. v2.0 removes the entire class of problem:
 
-**Is it safe?**
-Yes. WeCrack only edits WeMod's own files. It saves a backup of each one before touching it, and it can put everything back with one click.
+- **Native, single file, zero runtime.** One ~4.6 MB `WeCrack.exe` with the static CRT. No .NET,
+  no `%TEMP%` extraction, no apphost, so no extraction-time startup crash, instant launch, tiny
+  download.
+- **Decoupled, self-updating patches.** The JS patches now live in [`patches.json`](patches.json)
+  and are fetched from GitHub at install time (see below) instead of being compiled into the exe.
+  WeMod breaks a pattern, push one JSON file, every user is fixed on their next run, no new
+  release.
+- **Freeze WeMod version** toggle (new in v2.0, experimental and not yet verified against a live
+  WeMod update).
+- **The service patch is done semantically, not by byte signature.** It reads
+  `WandAuxiliaryService.exe`'s metadata through `IMetaDataImport2`, finds the integrity gate by its
+  managed shape, and neutralizes it by rewriting the method in place, so it survives WeMod
+  reshuffling the assembly, the same robustness dnlib gave the C# build.
+- **New ImGui / DX11 interface:** the dashboard, activity log, integrity readout and animated
+  branding shown above.
 
-**Does WeMod have to be closed?**
-Yes. The tool will not run while WeMod is open, because Windows will not let anything change a file that is in use.
+## Decoupled, self-updating patch set
 
-**What happens when WeMod updates itself?**
-The changes stop working on the new version. Just open WeCrack again and click INSTALL. It finds the new files on its own and applies everything again.
+The fragile part of any WeMod crack is the JS patches, which drift whenever WeMod reshuffles its
+bundles. Those patches are no longer baked into the binary; they live in
+[`patches.json`](patches.json). At install time WeCrack:
 
-**Do I need administrator rights?**
-No. WeCrack only touches files in your own user folder (`%LocalAppData%\Wand`).
+1. fetches the latest `patches.json` from this repo over HTTPS (`source: online`),
+2. falls back to a copy cached under `%LocalAppData%\WeCrack` (`source: cached`),
+3. and finally to the copy bundled inside the exe if there's no network (`source: bundled`).
 
-**Will WeMod's servers know?**
-No. Everything happens on your own computer. Nothing is sent anywhere. You still sign in with your normal free account.
+`patches.json` also maps the current WeCrack version in its `weCrackVersion` field. The footer
+shows which source is active and flags an update when that `weCrackVersion` is newer than the
+running build. When WeMod breaks a pattern, updating `patches.json` on `main` fixes every user on
+their next Install, no rebuild, no re-download; bumping `weCrackVersion` there is what surfaces the
+"update available" notice to existing installs.
 
-**Why is my antivirus flagging it?**
-Some antivirus programs flag any small unsigned tool that edits another program. WeCrack is open source, so every line of code is right here in this repository. If your antivirus blocks it, add an exception or [build it yourself](#build-from-source).
+## Compatibility
 
-**Does it work on the latest WeMod version?**
-Almost always. WeCrack finds what it needs by shape, not by exact file name, so it keeps working through WeMod's frequent updates. WeMod sometimes adds new protection to stop edited apps from loading mods, and WeCrack keeps up with that too. If a new version ever breaks it, open an issue.
-
-**What if WeCrack cannot find WeMod on my PC?**
-It shows **NOT FOUND** in the STATUS card and a `[ Browse for WeMod folder... ]` button. Click it and point at your WeMod install (the folder that holds the `app-XX.YY.Z` subfolders, usually `C:\Users\<you>\AppData\Local\Wand`). WeCrack remembers it next time. It also checks the Windows registry on its own, so most unusual install locations work with no extra steps.
-
----
-
-## How it works (short version)
-
-WeMod is an Electron app, which is basically a web browser packaged with a big file called `app.asar` that holds all its code. WeCrack does a few things:
-
-1. Opens `app.asar` and finds the code that decides "is this user Pro?", then rewrites it to always say **yes**.
-2. Finds the 2 hour timer and turns it **off**.
-3. Unlocks the Pro **themes**.
-4. Hides the **ads** and the "remove ads" banner.
-5. Updates a small checksum stored inside `Wand.exe` so WeMod still accepts the edited `app.asar` and loads it normally.
-6. On newer WeMod versions, edits the small helper program that loads mods into your game. That helper started refusing to run for edited copies of WeMod, and this step turns that check off so your cheats still work.
-
-Every step is reversible. The original files are saved with a `.orig` name right next to them, and UNINSTALL copies them back.
-
----
+Tested against **WeMod / Wand 12.82.0** on Windows 10/11 x64. WeCrack discovers whatever `app-*`
+version is installed; a WeMod update only breaks the unlock if it changes one of the patched code
+paths, in which case the engine fails loudly (it refuses to apply a patch set that no longer
+matches) and the fix ships through `patches.json`.
 
 ## Build from source
 
-You need [Visual Studio 2026](https://visualstudio.microsoft.com/) or the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Requires CMake 3.21+, Visual Studio 2022 with the Desktop C++ workload, the Windows 11 SDK, and
+the .NET Framework SDK component (provides `cor.h` + `mscoree.lib` for the metadata reader used by
+the service patch).
 
-```bash
-git clone https://github.com/luckyman-01/WeCrack.git
-cd WeCrack
-dotnet publish -c Release
+The build tree is `out/` rather than `build/` so it doesn't collide with the `Build/` output
+folder on case-insensitive Windows filesystems.
+
+```powershell
+cmake -S . -B out -G "Visual Studio 17 2022" -A x64
+cmake --build out --config Release --parallel
+cmake --install out --config Release --prefix .   # -> Build\WeCrack.exe
 ```
 
-The finished `WeCrack.exe` lands in the `Build\` folder. It is a single file with nothing else to install.
+A console harness, `core_selftest`, exercises the whole engine (metadata reader, asar round-trip,
+regex patches, service patch) against the live install **without modifying it**:
 
----
-
-## Project layout
-
-```
-WeCrack\
-  WeCrack.sln              solution file (open this in Visual Studio)
-  README.md                you are here
-  Build\
-    WeCrack.exe            the finished app: one file, about 65 MB, no extra downloads
-  WeCrack\                 source code
-    App.xaml               theme (colors, fonts, button and scrollbar styles)
-    MainWindow.xaml        the window you see
-    MainWindow.xaml.cs     button clicks, log output, window frame
-    CrackService.cs        the install, uninstall, and verify steps
-    AsarArchive.cs         reads and writes Electron .asar files
-    Patches.cs             the code edits (found by shape, so they survive WeMod updates)
-    WandInstall.cs         finds your WeMod install and updates the stored checksum
-    ServicePatch.cs        turns off the mod-loader check on newer WeMod versions
-    Config.cs              saves your browsed install path to %LocalAppData%\WeCrack\config.json
-    app.manifest           sharp text on high resolution screens
-    resources\
-      icon.ico             app icon (taskbar, alt-tab, Explorer)
-      app.png              the screenshot at the top of this README
+```powershell
+./out/Release/core_selftest.exe
 ```
 
----
+## Source layout
 
-## License
+- `WeCrack/core/` holds the UI-agnostic engine:
+  - `wand_install`: install discovery, fuse + stored-hash read/write on `Wand.exe`
+  - `asar`: Electron archive read/write with full offset + per-file integrity recompute
+  - `patches`: the regex patch model and the online/cached/bundled loader
+  - `service_patch`: `IMetaDataImport2` metadata reader + in-place IL method rewrite
+  - `http` (WinHTTP), `sha256` (CNG), `crack_service` (Verify / Install / Uninstall orchestration)
+- `WeCrack/menu.cpp`: layout, controls, dialogs, animations. `WeCrack/icons.cpp`: stroke icons.
+  `WeCrack/session.cpp`: drives the model from the engine on a worker thread. `WeCrack/main.cpp`:
+  Win32 + DirectX 11 host, embedding fonts, banner and icon via `WeCrack/assets.rc`.
+- `WeCrack/vendor/`: Dear ImGui and nlohmann/json (header-only), both MIT.
 
-Do whatever you want with this. It comes as-is, with no warranty.
+## Troubleshooting
+
+- **It crashes or does nothing on launch.** v2.0 removed the .NET extraction crash class, so this
+  is almost always your antivirus quarantining a single binary that patches another app, or a
+  Windows build older than 10 1607. Check your AV quarantine / add an exclusion, and confirm
+  `winver` is Windows 10 1607+ or Windows 11 x64.
+- **"Could not find WeMod."** Use the manual override to point WeCrack at your WeMod / Wand folder.
+- **A WeMod update broke the unlock.** Re-run **Install**; if a newer `patches.json` is live it's
+  fetched automatically. If Verify reports `MIXED`, hit **Uninstall** then **Install** to self-heal.
+
+## Licenses
+
+Third-party: [Dear ImGui](WeCrack/vendor/imgui-1.91.9b/LICENSE.txt),
+[Inter](WeCrack/assets/LICENSE.txt), [IBM Plex Mono](WeCrack/assets/IBMPlexMono-OFL.txt).

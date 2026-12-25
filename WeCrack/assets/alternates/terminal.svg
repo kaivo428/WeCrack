@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+  <title>WeCrack — Terminal</title>
+  <defs>
+    <linearGradient id="a" x1="0%" y1="0%" x2="60%" y2="100%"><stop stop-color="#bfffee"/><stop offset=".44" stop-color="#59ffd2"/><stop offset="1" stop-color="#16dfad"/></linearGradient>
+    <linearGradient id="b" x1="0%" x2="95%" y1="20%" y2="80%"><stop stop-color="#1ee4ab"/><stop offset="1" stop-color="#007968"/></linearGradient>
+    <linearGradient id="c" x1="0%" x2="65%" y1="100%" y2="0%"><stop stop-color="#00b693"/><stop offset=".46" stop-color="#32f4be"/><stop offset="1" stop-color="#afffee"/></linearGradient>
+  </defs>
+  <path fill="url(#a)" d="M46 6Q50 4 54 6L90 27L76 36L50 21L23 36V65L50 80L76 65L90 74L54 95Q50 97 46 95L13 76Q9 74 9 69V31Q9 27 13 25Z"/>
+  <path fill="url(#c)" d="M34 38L46 31L74 50L46 69L34 62L51 50Z"/>
+</svg>

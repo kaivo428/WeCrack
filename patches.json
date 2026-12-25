@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "weCrackVersion": "2.0",
+  "patchSetVersion": 2,
+  "wandTested": "12.82.0",
+  "jsPatches": [
+    {
+      "description": "isPro getter -> always true (app + overlay)",
+      "mustContain": "=e=>!!e?.subscription",
+      "pattern": "const ([A-Za-z_$][\\w$]*)=e=>!!e\\?\\.subscription",
+      "replacement": "const $1=e=>!0/*P*/",
+      "minFiles": 1,
+      "maxFiles": 2
+    },
+    {
+      "description": "DailyTimeLimit.isEnabled -> false (kills the 2h timer)",
+      "mustContain": "isEnabledForUser",
+      "pattern": "get isEnabled\\(\\)\\{return this\\.isEnabledForUser&&!this\\.account\\?\\.subscription\\}",
+      "replacement": "get isEnabled(){return !1/*P*/}",
+      "minFiles": 1,
+      "maxFiles": 1
+    },
+    {
+      "description": "ThemeSelector.isPro getter -> true (unlocks Pro themes: selection gate)",
+      "mustContain": "get isPro(){return!!this.account?.subscription}",
+      "pattern": "get isPro\\(\\)\\{return!!this\\.account\\?\\.subscription\\}",
+      "replacement": "get isPro(){return!0/*P*/}",
+      "minFiles": 1,
+      "maxFiles": 1
+    },
+    {
+      "description": "Theme applier reset-gate -> disabled (Pro theme applies + sticks in-session)",
+      "mustContain": "!==this.theme&&!this.subscription&&",
+      "pattern": "!==this\\.theme&&!this\\.subscription&&",
+      "replacement": "!==this.theme&&!1/*            */&&",
+      "minFiles": 1,
+      "maxFiles": 1
+    },
+    {
+      "description": "AdPopup.accountChanged free-user branch -> hide (removes ads + upsell banner)",
+      "mustContain": "subscription?this.active=!1:this.active=!0",
+      "pattern": "subscription\\?this\\.active=!1:this\\.active=!0",
+      "replacement": "subscription?this.active=!1:this.active=!1",
+      "minFiles": 1,
+      "maxFiles": 1
+    },
+    {
+      "description": "overlay isPro (host.account?.subscription) -> true (root VM: Precision Controls + overlay ad-popup; window VM: Game Guide badge + settings gates)",
+      "mustContain": "return!!this.host.account?.subscription",
+      "pattern": "get isPro\\(\\)\\{return!!this\\.host\\.account\\?\\.subscription\\}",
+      "replacement": "get isPro(){return!0/*P*/}",
+      "minFiles": 2,
+      "maxFiles": 4
+    },
+    {
+      "description": "overlay pro store selector (account.subscription) -> true (unlocks in-overlay Precision Controls + overlay pro gates on 12.82.0+)",
+      "mustContain": ".account?.subscription",
+      "pattern": "([A-Za-z_$])=>!!\\1\\.account\\?\\.subscription",
+      "replacement": "$1=>!0",
+      "minFiles": 2,
+      "maxFiles": 8,
+      "all": true
+    },
+    {
+      "description": "overlay footer: suppress 'Your Wand Pro payment didn't go through' banner (force the isPastDue gate to false)",
+      "mustContain": "isPastDue:",
+      "pattern": "(\\{isPastDue:([A-Za-z_$][\\w$]*),appBanner:[A-Za-z_$][\\w$]*\\}\\)\\{return )\\2\\?",
+      "replacement": "$1!1?",
+      "minFiles": 1,
+      "maxFiles": 1
+    },
+    {
+      "description": "FREEZE: downloadAndApplyUpdate -> no-op (WeMod can't swap its own app-X.Y.Z)",
+      "mustContain": "async function downloadAndApplyUpdate(",
+      "pattern": "async function downloadAndApplyUpdate\\(([A-Za-z_$][\\w$]*)\\)\\{",
+      "replacement": "async function downloadAndApplyUpdate($1){return Promise.resolve(\"not-available\");",
+      "minFiles": 1,
+      "maxFiles": 1,
+      "optional": true,
+      "group": "freeze-updates"
+    },
+    {
+      "description": "FREEZE: checkForUpdate -> always reports no update available",
+      "mustContain": "function checkForUpdate(",
+      "pattern": "function checkForUpdate\\(([A-Za-z_$][\\w$]*)\\)\\{if\\(!isUpdaterAvailable\\(\\)\\)\\{return Promise\\.resolve\\(([A-Za-z_$][\\w$]*)\\)\\}",
+      "replacement": "function checkForUpdate($1){if(true){return Promise.resolve(\"not-available\")}",
+      "minFiles": 1,
+      "maxFiles": 1,
+      "optional": true,
+      "group": "freeze-updates"
+    }
+  ]
+}
