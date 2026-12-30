@@ -12,7 +12,7 @@ const char* kBundled = R"JSON(
 {
   "schema": 1,
   "weCrackVersion": "2.0",
-  "patchSetVersion": 2,
+  "patchSetVersion": 3,
   "wandTested": "12.82.0",
   "jsPatches": [
     {
@@ -77,7 +77,7 @@ const char* kBundled = R"JSON(
       "mustContain": "isPastDue:",
       "pattern": "(\\{isPastDue:([A-Za-z_$][\\w$]*),appBanner:[A-Za-z_$][\\w$]*\\}\\)\\{return )\\2\\?",
       "replacement": "$1!1?",
-      "minFiles": 1,
+      "minFiles": 0,
       "maxFiles": 1
     },
     {
